@@ -1,0 +1,23 @@
+{
+  "dependencies": {
+    "expo": "~56.0.8",
+    "expo-camera": "~56.0.7",
+    "expo-navigation-bar": "~56.0.3",
+    "expo-status-bar": "~56.0.4",
+    "react": "19.2.3",
+    "react-native": "0.85.3"
+  },
+  "devDependencies": {
+    "@types/react": "~19.2.2",
+    "typescript": "~6.0.3"
+  },
+  "main": "index.ts",
+  "name": "openqr",
+  "private": true,
+  "scripts": {
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "start": "expo start"
+  },
+  "version": "2026.6.1"
+}

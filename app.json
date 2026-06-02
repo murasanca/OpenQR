@@ -1,0 +1,83 @@
+{
+  "expo": {
+    "android": {
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ],
+      "package": "com.murasanca.OpenQR",
+      "permissions": [
+        "android.permission.CAMERA"
+      ],
+      "predictiveBackGestureEnabled": false,
+      "versionCode": 1
+    },
+    "androidStatusBar": {
+      "backgroundColor": "#00000000",
+      "hidden": true,
+      "translucent": true
+    },
+    "icon": "./assets/images/icon.png",
+    "ios": {
+      "buildNumber": "1",
+      "bundleIdentifier": "com.murasanca.OpenQR",
+      "infoPlist": {
+        "NSCameraUsageDescription": "OpenQR needs camera access to scan QR codes.",
+        "UIStatusBarHidden": true,
+        "UIViewControllerBasedStatusBarAppearance": false
+      },
+      "supportsTablet": true
+    },
+    "name": "OpenQR",
+    "orientation": "portrait",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "OpenQR needs camera access to scan QR codes.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-navigation-bar",
+        {
+          "enforceContrast": false,
+          "hidden": true,
+          "style": "dark"
+        }
+      ],
+      [
+        "expo-status-bar",
+        {
+          "hidden": true,
+          "style": "dark"
+        }
+      ]
+    ],
+    "scheme": [
+      "com.murasanca.openqr",
+      "openqr"
+    ],
+    "slug": "OpenQR",
+    "userInterfaceStyle": "dark",
+    "version": "2026",
+    "extra": {
+      "expo-navigation-bar": {
+        "enforceContrast": false,
+        "style": "dark",
+        "hidden": true
+      },
+      "expo-status-bar": {
+        "style": "dark",
+        "hidden": true
+      },
+      "eas": {
+        "projectId": "7e844512-26a7-4bc5-9948-41d91d3036c9"
+      }
+    }
+  }
+}
