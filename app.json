@@ -21,6 +21,7 @@
       "buildNumber": "1",
       "bundleIdentifier": "com.murasanca.OpenQR",
       "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
         "NSCameraUsageDescription": "OpenQR needs camera access to scan QR codes.",
         "UIStatusBarHidden": true,
         "UIViewControllerBasedStatusBarAppearance": false
