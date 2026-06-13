@@ -9,19 +9,36 @@
         "android.permission.CAMERA"
       ],
       "predictiveBackGestureEnabled": false,
-      "versionCode": 1
+      "versionCode": 2
     },
     "androidStatusBar": {
       "backgroundColor": "#00000000",
       "hidden": true,
       "translucent": true
     },
+    "extra": {
+      "eas": {
+        "projectId": "7e844512-26a7-4bc5-9948-41d91d3036c9"
+      },
+      "expo-navigation-bar": {
+        "enforceContrast": false,
+        "hidden": true,
+        "style": "dark"
+      },
+      "expo-status-bar": {
+        "hidden": true,
+        "style": "dark"
+      }
+    },
     "icon": "./assets/images/icon.png",
     "ios": {
-      "buildNumber": "1",
+      "appleTeamId": "55GS5RMQYR",
+      "buildNumber": "2",
       "bundleIdentifier": "com.murasanca.OpenQR",
       "infoPlist": {
+        "CFBundleDisplayName": "OpenQR",
         "ITSAppUsesNonExemptEncryption": false,
+        "LSApplicationCategoryType": "public.app-category.utilities",
         "NSCameraUsageDescription": "OpenQR needs camera access to scan QR codes.",
         "UIStatusBarHidden": true,
         "UIViewControllerBasedStatusBarAppearance": false
@@ -29,12 +46,13 @@
       "supportsTablet": true
     },
     "name": "OpenQR",
-    "orientation": "portrait",
+    "orientation": "default",
     "platforms": [
       "android",
       "ios"
     ],
     "plugins": [
+      "./plugins/with-xcode-identity",
       [
         "expo-camera",
         {
@@ -65,20 +83,6 @@
     ],
     "slug": "OpenQR",
     "userInterfaceStyle": "dark",
-    "version": "2026",
-    "extra": {
-      "expo-navigation-bar": {
-        "enforceContrast": false,
-        "style": "dark",
-        "hidden": true
-      },
-      "expo-status-bar": {
-        "style": "dark",
-        "hidden": true
-      },
-      "eas": {
-        "projectId": "7e844512-26a7-4bc5-9948-41d91d3036c9"
-      }
-    }
+    "version": "2026.6"
   }
 }
