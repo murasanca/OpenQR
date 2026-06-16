@@ -1,28 +1,45 @@
-import { CameraView, type BarcodeType, useCameraPermissions } from 'expo-camera';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { BlurTargetView, BlurView } from 'expo-blur';
+import {
+  CameraView,
+  useCameraPermissions,
+  type BarcodeType,
+  type CameraType,
+} from 'expo-camera';
+import * as Clipboard from 'expo-clipboard';
+import * as Haptics from 'expo-haptics';
 import * as NavigationBar from 'expo-navigation-bar';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import {
   Animated,
   AppState,
-  type AppStateStatus,
+  Keyboard,
   Linking,
   Platform,
+  Pressable,
+  ScrollView,
   StyleSheet,
-  useWindowDimensions,
+  Text,
   View,
+  type AppStateStatus,
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const qrOnly = { barcodeTypes: ['qr'] as BarcodeType[] };
 const scheme = /^[a-z][a-z0-9+.-]*:/i;
 const domain = /^((www\.)?([a-z0-9-]+\.)+[a-z]{2,})([/:?#][^\s]*)?$/i;
-const scanHints = [
-  'Point At A QR',
-  'Keep The QR Visible',
-  'Scan QR Instantly',
-  'OpenQR Opens It',
+const SCAN_SIZE = 220;
+const CONTROL_SIZE = 54;
+
+type Action = 'copy' | 'link' | 'search';
+
+const actions: { icon: keyof typeof Ionicons.glyphMap; value: Action }[] = [
+  { icon: 'copy-outline', value: 'copy' },
+  { icon: 'link-outline', value: 'link' },
+  { icon: 'search-outline', value: 'search' },
 ];
+const ACTION_WIDTH = CONTROL_SIZE * actions.length;
 
 function clean(value: string) {
   return value.trim().replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '');
@@ -66,90 +83,176 @@ async function openFirst(urls: string[]) {
   throw lastError;
 }
 
-function ScanHints({ visible }: { visible: boolean }) {
-  const { height, width } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
-  const [current, setCurrent] = useState(0);
-  const opacity = useRef(new Animated.Value(1)).current;
+function GlassButton({
+  icon,
+  iconFamily = 'ionicons',
+  blurTarget,
+  chrome = true,
+  disabled = false,
+  onPress,
+  selected = false,
+  size = CONTROL_SIZE,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  iconFamily?: 'ionicons' | 'material-community';
+  blurTarget: RefObject<View | null>;
+  chrome?: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+  selected?: boolean;
+  size?: number;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={() => {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        onPress();
+      }}
+      style={({ pressed }) => [
+        chrome ? styles.glassButton : styles.iconButton,
+        {
+          borderRadius: size / 2,
+          height: size,
+          opacity: disabled ? 0.4 : pressed ? 0.65 : 1,
+          width: size,
+        },
+        chrome && selected && styles.glassButtonSelected,
+      ]}
+    >
+      {chrome ? (
+        <BlurView
+          blurMethod="dimezisBlurView"
+          blurTarget={blurTarget}
+          intensity={selected ? 70 : 45}
+          style={StyleSheet.absoluteFill}
+          tint="systemChromeMaterialDark"
+        />
+      ) : null}
+      {iconFamily === 'material-community' ? (
+        <MaterialCommunityIcons
+          color="white"
+          name={icon as keyof typeof MaterialCommunityIcons.glyphMap}
+          size={size * 0.46}
+        />
+      ) : (
+        <Ionicons color="white" name={icon} size={size * 0.46} />
+      )}
+    </Pressable>
+  );
+}
+
+function ActionControl({
+  blurTarget,
+  onCommit,
+  selectedAction,
+}: {
+  blurTarget: RefObject<View | null>;
+  onCommit: (action: Action) => void;
+  selectedAction: Action;
+}) {
+  const selectedIndex = actions.findIndex((action) => action.value === selectedAction);
+  const thumbX = useRef(new Animated.Value(selectedIndex * CONTROL_SIZE)).current;
 
   useEffect(() => {
-    if (!visible) {
+    Animated.spring(thumbX, {
+      damping: 18,
+      mass: 0.45,
+      stiffness: 260,
+      toValue: selectedIndex * CONTROL_SIZE,
+      useNativeDriver: true,
+    }).start();
+  }, [selectedAction, selectedIndex, thumbX]);
+
+  return (
+    <View style={styles.actionShell}>
+      <BlurView
+        blurMethod="dimezisBlurView"
+        blurTarget={blurTarget}
+        intensity={55}
+        style={StyleSheet.absoluteFill}
+        tint="systemChromeMaterialDark"
+      />
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.actionThumb,
+          {
+            transform: [{ translateX: thumbX }],
+          },
+        ]}
+      />
+      {actions.map((action) => (
+        <Pressable
+          accessibilityRole="button"
+          key={action.value}
+          onPress={() => {
+            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            onCommit(action.value);
+          }}
+          style={({ pressed }) => [styles.actionItem, pressed && styles.actionItemPressed]}
+        >
+          <Ionicons color="white" name={action.icon} size={25} />
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+function Scanner({
+  data,
+  blurTarget,
+}: {
+  blurTarget: RefObject<View | null>;
+  data: string | null;
+}) {
+  const opacity = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (data) {
+      opacity.stopAnimation();
+      opacity.setValue(0.5);
       return;
     }
 
-    let cancelled = false;
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    let animation: Animated.CompositeAnimation | undefined;
+    const animation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(opacity, { duration: 900, toValue: 0.5, useNativeDriver: true }),
+        Animated.timing(opacity, { duration: 900, toValue: 0, useNativeDriver: true }),
+      ]),
+    );
+    animation.start();
+    return () => animation.stop();
+  }, [data, opacity]);
 
-    const animate = () => {
-      timeout = setTimeout(() => {
-        animation = Animated.timing(opacity, {
-          duration: 250,
-          toValue: 0,
-          useNativeDriver: true,
-        });
-        animation.start(({ finished }) => {
-          if (!finished || cancelled) {
-            return;
-          }
-
-          setCurrent((index) => (index + 1) % scanHints.length);
-          animation = Animated.timing(opacity, {
-            duration: 250,
-            toValue: 1,
-            useNativeDriver: true,
-          });
-          animation.start(({ finished: fadedIn }) => {
-            if (fadedIn && !cancelled) {
-              animate();
-            }
-          });
-        });
-      }, 1750);
-    };
-
-    animate();
-
-    return () => {
-      cancelled = true;
-      if (timeout) {
-        clearTimeout(timeout);
-      }
-      animation?.stop();
-      opacity.setValue(1);
-    };
-  }, [opacity, visible]);
-
-  if (!visible) {
-    return null;
+  if (!data) {
+    return (
+      <Animated.View pointerEvents="none" style={{ opacity }}>
+        <MaterialCommunityIcons color="white" name="qrcode-scan" size={SCAN_SIZE} />
+      </Animated.View>
+    );
   }
 
-  const shortSide = Math.min(width, height);
-  const hintWidth = Math.min(shortSide * 0.8, 420);
-  const hintHeight = 96;
-  const safeCenterMin = insets.top + hintHeight / 2;
-  const safeCenterMax = height - insets.bottom - hintHeight / 2;
-  const centerY = Math.min(Math.max(height * 0.25, safeCenterMin), safeCenterMax);
-
   return (
-    <View
-      pointerEvents="none"
-      style={[
-        styles.hintContainer,
-        {
-          height: hintHeight,
-          left: (width - hintWidth) / 2,
-          top: centerY - hintHeight / 2,
-          width: hintWidth,
-        },
-      ]}
-    >
-      <Animated.Text
-        accessibilityElementsHidden
-        style={[styles.hint, { opacity }]}
+    <View style={styles.resultFrame}>
+      <BlurView
+        blurMethod="dimezisBlurView"
+        blurTarget={blurTarget}
+        intensity={55}
+        style={StyleSheet.absoluteFill}
+        tint="systemChromeMaterialDark"
+      />
+      <ScrollView
+        contentContainerStyle={styles.resultContent}
+        keyboardShouldPersistTaps="always"
+        persistentScrollbar
+        showsVerticalScrollIndicator
       >
-        {scanHints[current]}
-      </Animated.Text>
+        <Text selectable style={styles.resultText}>
+          {data}
+        </Text>
+      </ScrollView>
     </View>
   );
 }
@@ -157,9 +260,16 @@ function ScanHints({ visible }: { visible: boolean }) {
 function CameraScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const [appState, setAppState] = useState<AppStateStatus>(AppState.currentState);
-  const [hasCompletedFirstScan, setHasCompletedFirstScan] = useState(false);
+  const [selectedAction, setSelectedAction] = useState<Action>('link');
+  const [scannedData, setScannedData] = useState<string | null>(null);
+  const [facing, setFacing] = useState<CameraType>('back');
+  const [torch, setTorch] = useState(false);
+  const [cameraReady, setCameraReady] = useState(false);
+  const [cameraSwitchAvailable, setCameraSwitchAvailable] = useState(true);
   const active = useRef(AppState.currentState);
-  const opening = useRef(false);
+  const handling = useRef(false);
+  const blurTarget = useRef<View>(null);
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     requestPermission();
@@ -175,9 +285,12 @@ function CameraScreen() {
     const subscription = AppState.addEventListener('change', (state) => {
       active.current = state;
       setAppState(state);
-      opening.current = false;
+      handling.current = false;
+      Keyboard.dismiss();
 
-      if (state === 'active' && Platform.OS === 'android') {
+      if (state !== 'active') {
+        setTorch(false);
+      } else if (Platform.OS === 'android') {
         NavigationBar.NavigationBar.setHidden(true);
       }
     });
@@ -185,42 +298,164 @@ function CameraScreen() {
     return () => subscription.remove();
   }, []);
 
-  const open = useCallback(({ data }: { data: string }) => {
-    if (opening.current || active.current !== 'active') {
+  const runAction = useCallback(async (action: Action, rawData: string) => {
+    const data = clean(rawData);
+    if (!data) {
       return;
     }
 
-    const urls = targets(data);
-    if (urls.length === 0) {
+    if (action === 'copy') {
+      Keyboard.dismiss();
+      await Clipboard.setStringAsync(data);
       return;
     }
 
-    opening.current = true;
-    setHasCompletedFirstScan(true);
-    openFirst(urls).finally(() => {
-      opening.current = false;
-    });
+    Keyboard.dismiss();
+
+    if (action === 'search') {
+      await Linking.openURL(search(data));
+      return;
+    }
+
+    await openFirst(targets(data));
+  }, []);
+
+  const scan = useCallback(
+    ({ data }: { data: string }) => {
+      if (handling.current || active.current !== 'active' || scannedData) {
+        return;
+      }
+
+      const cleaned = clean(data);
+      if (!cleaned) {
+        return;
+      }
+
+      handling.current = true;
+      setScannedData(cleaned);
+      setTorch(false);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      runAction(selectedAction, cleaned).finally(() => {
+        handling.current = false;
+      });
+    },
+    [runAction, scannedData, selectedAction],
+  );
+
+  const chooseAction = useCallback(
+    (action: Action) => {
+      setSelectedAction(action);
+      if (scannedData && !handling.current) {
+        handling.current = true;
+        runAction(action, scannedData).finally(() => {
+          handling.current = false;
+        });
+      }
+    },
+    [runAction, scannedData],
+  );
+  const reset = useCallback(() => {
+    handling.current = false;
+    setScannedData(null);
+    Keyboard.dismiss();
+    setSelectedAction('link');
+    setFacing('back');
+    setTorch(false);
   }, []);
 
   const cameraActive = permission?.granted && appState === 'active';
+  const flashAvailable = cameraReady && facing === 'back';
 
   if (!permission?.granted) {
     return <View style={styles.fill} />;
   }
 
   return (
-    <>
+    <View style={styles.fill}>
       <StatusBar hidden />
-      <CameraView
-        active={cameraActive}
-        animateShutter={false}
-        barcodeScannerSettings={qrOnly}
-        facing="back"
-        onBarcodeScanned={cameraActive ? open : undefined}
-        style={styles.fill}
-      />
-      <ScanHints visible={!hasCompletedFirstScan} />
-    </>
+      <BlurTargetView ref={blurTarget} style={StyleSheet.absoluteFill}>
+        <CameraView
+          active={cameraActive}
+          animateShutter={false}
+          barcodeScannerSettings={qrOnly}
+          enableTorch={cameraActive && torch}
+          facing={facing}
+          key={facing}
+          onBarcodeScanned={cameraActive && !scannedData ? scan : undefined}
+          onCameraReady={() => setCameraReady(true)}
+          onMountError={() => {
+            if (facing === 'front') {
+              setCameraSwitchAvailable(false);
+              setFacing('back');
+            }
+          }}
+          style={StyleSheet.absoluteFill}
+        />
+      </BlurTargetView>
+
+      {scannedData ? (
+        <Pressable accessibilityRole="button" onPress={reset} style={StyleSheet.absoluteFill}>
+          <View
+            style={[
+              styles.resetIconLayer,
+              {
+                top: Math.max(insets.top, 16),
+              },
+            ]}
+          >
+            <MaterialCommunityIcons color="white" name="qrcode-remove" size={CONTROL_SIZE * 0.46} />
+          </View>
+        </Pressable>
+      ) : null}
+
+      <View
+        pointerEvents="box-none"
+        style={[
+          styles.safeOverlay,
+          {
+            paddingBottom: Math.max(insets.bottom, 16),
+            paddingLeft: Math.max(insets.left, 16),
+            paddingRight: Math.max(insets.right, 16),
+            paddingTop: Math.max(insets.top, 16),
+          },
+        ]}
+      >
+        <View style={styles.topControls}>
+          <View style={styles.topSlot}>
+            <GlassButton
+              blurTarget={blurTarget}
+              disabled={!flashAvailable}
+              icon={!flashAvailable ? 'flash-off-outline' : torch ? 'flash' : 'flash-outline'}
+              onPress={() => setTorch((value) => !value)}
+            />
+          </View>
+          <View pointerEvents="none" style={styles.topSlot} />
+          <View style={styles.topSlot}>
+            <GlassButton
+              blurTarget={blurTarget}
+              disabled={!cameraSwitchAvailable}
+              icon="camera-reverse-outline"
+              onPress={() => {
+                setTorch(false);
+                setFacing((value) => (value === 'back' ? 'front' : 'back'));
+              }}
+            />
+          </View>
+        </View>
+
+        <View pointerEvents="box-none" style={styles.center}>
+          <Scanner blurTarget={blurTarget} data={scannedData} />
+        </View>
+
+        <View style={styles.bottomControls}>
+          <ActionControl
+            blurTarget={blurTarget}
+            onCommit={chooseAction}
+            selectedAction={selectedAction}
+          />
+        </View>
+      </View>
+    </View>
   );
 }
 
@@ -233,26 +468,115 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
+  actionItem: {
+    alignItems: 'center',
+    height: CONTROL_SIZE,
+    justifyContent: 'center',
+    width: CONTROL_SIZE,
+    zIndex: 1,
+  },
+  actionItemPressed: {
+    opacity: 0.65,
+  },
+  actionShell: {
+    borderColor: 'rgba(255, 255, 255, 0.3)',
+    borderRadius: CONTROL_SIZE / 2,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    height: CONTROL_SIZE,
+    overflow: 'hidden',
+    width: ACTION_WIDTH,
+  },
+  actionThumb: {
+    backgroundColor: 'rgba(255, 255, 255, 0.24)',
+    borderColor: 'rgba(255, 255, 255, 0.8)',
+    borderRadius: CONTROL_SIZE / 2,
+    borderWidth: 1.5,
+    height: CONTROL_SIZE,
+    left: 0,
+    position: 'absolute',
+    top: 0,
+    width: CONTROL_SIZE,
+  },
+  bottomControls: {
+    alignItems: 'center',
+  },
+  center: {
+    alignItems: 'center',
+    bottom: 0,
+    justifyContent: 'center',
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: 0,
+  },
+  controlPlaceholder: {
+    height: 54,
+    width: 54,
+  },
   fill: {
     backgroundColor: 'black',
     flex: 1,
   },
-  hint: {
-    color: 'rgba(255, 255, 255, 0.5)',
-    fontSize: 22,
-    fontWeight: '600',
-    left: 0,
-    lineHeight: 28,
-    position: 'absolute',
-    right: 0,
-    textAlign: 'center',
-    textShadowColor: 'rgba(0, 0, 0, 0.5)',
-    textShadowOffset: { height: 1, width: 0 },
-    textShadowRadius: 5,
+  glassButton: {
+    alignItems: 'center',
+    borderColor: 'rgba(255, 255, 255, 0.3)',
+    borderWidth: StyleSheet.hairlineWidth,
+    justifyContent: 'center',
+    overflow: 'hidden',
   },
-  hintContainer: {
+  glassButtonSelected: {
+    backgroundColor: 'rgba(255, 255, 255, 0.24)',
+    borderColor: 'rgba(255, 255, 255, 0.8)',
+    borderWidth: 1.5,
+  },
+  iconButton: {
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  resultContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    padding: 18,
+  },
+  resultFrame: {
+    borderColor: 'rgba(255, 255, 255, 0.6)',
+    borderRadius: 28,
+    borderWidth: 1,
+    height: SCAN_SIZE,
+    overflow: 'hidden',
+    width: SCAN_SIZE,
+  },
+  resultText: {
+    color: 'white',
+    fontSize: 16,
+    lineHeight: 22,
+    textAlign: 'center',
+    textShadowColor: 'rgba(0, 0, 0, 0.7)',
+    textShadowOffset: { height: 1, width: 0 },
+    textShadowRadius: 4,
+  },
+  resetIconLayer: {
+    alignItems: 'center',
+    height: CONTROL_SIZE,
+    justifyContent: 'center',
+    left: 0,
     position: 'absolute',
+    right: 0,
+  },
+  safeOverlay: {
+    flex: 1,
+    justifyContent: 'space-between',
+  },
+  topControls: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    zIndex: 1,
+  },
+  topSlot: {
+    alignItems: 'center',
+    height: CONTROL_SIZE,
+    justifyContent: 'center',
+    width: CONTROL_SIZE,
   },
 });
