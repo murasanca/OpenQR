@@ -9,7 +9,7 @@
         "android.permission.CAMERA"
       ],
       "predictiveBackGestureEnabled": false,
-      "versionCode": 4
+      "versionCode": 6
     },
     "extra": {
       "eas": {
@@ -28,12 +28,12 @@
     "icon": "./assets/images/icon.png",
     "ios": {
       "appleTeamId": "55GS5RMQYR",
-      "buildNumber": "4",
+      "buildNumber": "6",
       "bundleIdentifier": "com.murasanca.OpenQR",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "LSApplicationCategoryType": "public.app-category.utilities",
-        "NSCameraUsageDescription": "OpenQR needs camera access to scan QR codes.",
+        "NSCameraUsageDescription": "OpenQR needs camera access to scan barcodes.",
         "UIStatusBarHidden": true,
         "UIViewControllerBasedStatusBarAppearance": false
       },
@@ -50,7 +50,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "OpenQR needs camera access to scan QR codes.",
+          "cameraPermission": "OpenQR needs camera access to scan barcodes.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
@@ -79,6 +79,6 @@
     ],
     "slug": "OpenQR",
     "userInterfaceStyle": "dark",
-    "version": "2026.6.16"
+    "version": "2026.7.3"
   }
 }

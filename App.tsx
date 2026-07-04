@@ -1,4 +1,4 @@
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { BlurTargetView, BlurView } from 'expo-blur';
 import {
   CameraView,
@@ -19,6 +19,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   View,
@@ -26,18 +27,35 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-const qrOnly = { barcodeTypes: ['qr'] as BarcodeType[] };
+const allBarcodeTypes = {
+  barcodeTypes: [
+    'aztec',
+    'ean13',
+    'ean8',
+    'qr',
+    'pdf417',
+    'upc_e',
+    'datamatrix',
+    'code39',
+    'code93',
+    'itf14',
+    'codabar',
+    'code128',
+    'upc_a',
+  ] as BarcodeType[],
+};
 const scheme = /^[a-z][a-z0-9+.-]*:/i;
 const domain = /^((www\.)?([a-z0-9-]+\.)+[a-z]{2,})([/:?#][^\s]*)?$/i;
-const SCAN_SIZE = 220;
-const CONTROL_SIZE = 54;
+const SCAN_SIZE = 256;
+const CONTROL_SIZE = 64;
 
-type Action = 'copy' | 'link' | 'search';
+type Action = 'copy' | 'link' | 'search' | 'share';
 
 const actions: { icon: keyof typeof Ionicons.glyphMap; value: Action }[] = [
   { icon: 'copy-outline', value: 'copy' },
   { icon: 'link-outline', value: 'link' },
   { icon: 'search-outline', value: 'search' },
+  { icon: 'share-outline', value: 'share' },
 ];
 const ACTION_WIDTH = CONTROL_SIZE * actions.length;
 
@@ -85,7 +103,6 @@ async function openFirst(urls: string[]) {
 
 function GlassButton({
   icon,
-  iconFamily = 'ionicons',
   blurTarget,
   chrome = true,
   disabled = false,
@@ -94,7 +111,6 @@ function GlassButton({
   size = CONTROL_SIZE,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
-  iconFamily?: 'ionicons' | 'material-community';
   blurTarget: RefObject<View | null>;
   chrome?: boolean;
   disabled?: boolean;
@@ -106,18 +122,20 @@ function GlassButton({
     <Pressable
       accessibilityRole="button"
       disabled={disabled}
-      onPress={() => {
+      onPress={onPress}
+      onPressIn={() => {
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        onPress();
       }}
       style={({ pressed }) => [
         chrome ? styles.glassButton : styles.iconButton,
         {
           borderRadius: size / 2,
           height: size,
-          opacity: disabled ? 0.4 : pressed ? 0.65 : 1,
+          opacity: disabled ? 0.4 : 1,
           width: size,
         },
+        chrome && pressed && styles.glassButtonPressed,
+        !chrome && pressed && styles.iconButtonPressed,
         chrome && selected && styles.glassButtonSelected,
       ]}
     >
@@ -130,15 +148,7 @@ function GlassButton({
           tint="systemChromeMaterialDark"
         />
       ) : null}
-      {iconFamily === 'material-community' ? (
-        <MaterialCommunityIcons
-          color="white"
-          name={icon as keyof typeof MaterialCommunityIcons.glyphMap}
-          size={size * 0.46}
-        />
-      ) : (
-        <Ionicons color="white" name={icon} size={size * 0.46} />
-      )}
+      <Ionicons color="white" name={icon} size={size * 0.46} />
     </Pressable>
   );
 }
@@ -229,7 +239,7 @@ function Scanner({
   if (!data) {
     return (
       <Animated.View pointerEvents="none" style={{ opacity }}>
-        <MaterialCommunityIcons color="white" name="qrcode-scan" size={SCAN_SIZE} />
+        <Ionicons color="white" name="scan-outline" size={SCAN_SIZE} />
       </Animated.View>
     );
   }
@@ -260,8 +270,9 @@ function Scanner({
 function CameraScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const [appState, setAppState] = useState<AppStateStatus>(AppState.currentState);
-  const [selectedAction, setSelectedAction] = useState<Action>('link');
+  const [selectedAction, setSelectedAction] = useState<Action>('copy');
   const [scannedData, setScannedData] = useState<string | null>(null);
+  const [recentData, setRecentData] = useState<string[]>([]);
   const [facing, setFacing] = useState<CameraType>('back');
   const [torch, setTorch] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
@@ -298,6 +309,10 @@ function CameraScreen() {
     return () => subscription.remove();
   }, []);
 
+  const remember = useCallback((data: string) => {
+    setRecentData((values) => [data, ...values.filter((value) => value !== data)].slice(0, 5));
+  }, []);
+
   const runAction = useCallback(async (action: Action, rawData: string) => {
     const data = clean(rawData);
     if (!data) {
@@ -317,8 +332,32 @@ function CameraScreen() {
       return;
     }
 
+    if (action === 'share') {
+      await Share.share({ message: data, url: scheme.test(data) || domain.test(data) ? data : undefined });
+      return;
+    }
+
     await openFirst(targets(data));
   }, []);
+
+  const commitData = useCallback(
+    (data: string, action = selectedAction) => {
+      const cleaned = clean(data);
+      if (!cleaned) {
+        return;
+      }
+
+      handling.current = true;
+      remember(cleaned);
+      setScannedData(cleaned);
+      setTorch(false);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      runAction(action, cleaned).finally(() => {
+        handling.current = false;
+      });
+    },
+    [remember, runAction, selectedAction],
+  );
 
   const scan = useCallback(
     ({ data }: { data: string }) => {
@@ -331,16 +370,22 @@ function CameraScreen() {
         return;
       }
 
-      handling.current = true;
-      setScannedData(cleaned);
-      setTorch(false);
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      runAction(selectedAction, cleaned).finally(() => {
-        handling.current = false;
-      });
+      commitData(cleaned);
     },
-    [runAction, scannedData, selectedAction],
+    [commitData, scannedData],
   );
+
+  const recall = useCallback(() => {
+    if (handling.current || recentData.length === 0) {
+      return;
+    }
+
+    const index = scannedData ? recentData.indexOf(scannedData) : -1;
+    const next = recentData[(index + 1) % recentData.length];
+    if (next) {
+      commitData(next);
+    }
+  }, [commitData, recentData, scannedData]);
 
   const chooseAction = useCallback(
     (action: Action) => {
@@ -358,9 +403,13 @@ function CameraScreen() {
     handling.current = false;
     setScannedData(null);
     Keyboard.dismiss();
-    setSelectedAction('link');
     setFacing('back');
     setTorch(false);
+  }, []);
+
+  const switchCamera = useCallback(() => {
+    setTorch(false);
+    setFacing((value) => (value === 'back' ? 'front' : 'back'));
   }, []);
 
   const cameraActive = permission?.granted && appState === 'active';
@@ -377,13 +426,14 @@ function CameraScreen() {
         <CameraView
           active={cameraActive}
           animateShutter={false}
-          barcodeScannerSettings={qrOnly}
-          enableTorch={cameraActive && torch}
+          barcodeScannerSettings={allBarcodeTypes}
+          enableTorch={cameraActive && facing === 'back' && torch}
           facing={facing}
-          key={facing}
           onBarcodeScanned={cameraActive && !scannedData ? scan : undefined}
           onCameraReady={() => setCameraReady(true)}
           onMountError={() => {
+            setCameraReady(false);
+            setTorch(false);
             if (facing === 'front') {
               setCameraSwitchAvailable(false);
               setFacing('back');
@@ -393,20 +443,7 @@ function CameraScreen() {
         />
       </BlurTargetView>
 
-      {scannedData ? (
-        <Pressable accessibilityRole="button" onPress={reset} style={StyleSheet.absoluteFill}>
-          <View
-            style={[
-              styles.resetIconLayer,
-              {
-                top: Math.max(insets.top, 16),
-              },
-            ]}
-          >
-            <MaterialCommunityIcons color="white" name="qrcode-remove" size={CONTROL_SIZE * 0.46} />
-          </View>
-        </Pressable>
-      ) : null}
+      {scannedData ? <Pressable onPress={reset} style={StyleSheet.absoluteFill} /> : null}
 
       <View
         pointerEvents="box-none"
@@ -429,16 +466,17 @@ function CameraScreen() {
               onPress={() => setTorch((value) => !value)}
             />
           </View>
-          <View pointerEvents="none" style={styles.topSlot} />
+          <View style={styles.topSlot}>
+            {recentData.length > 0 ? (
+              <GlassButton blurTarget={blurTarget} icon="time-outline" onPress={recall} />
+            ) : null}
+          </View>
           <View style={styles.topSlot}>
             <GlassButton
               blurTarget={blurTarget}
               disabled={!cameraSwitchAvailable}
               icon="camera-reverse-outline"
-              onPress={() => {
-                setTorch(false);
-                setFacing((value) => (value === 'back' ? 'front' : 'back'));
-              }}
+              onPress={switchCamera}
             />
           </View>
         </View>
@@ -525,6 +563,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
+  glassButtonPressed: {
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+  },
   glassButtonSelected: {
     backgroundColor: 'rgba(255, 255, 255, 0.24)',
     borderColor: 'rgba(255, 255, 255, 0.8)',
@@ -533,6 +574,9 @@ const styles = StyleSheet.create({
   iconButton: {
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  iconButtonPressed: {
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
   },
   resultContent: {
     flexGrow: 1,
@@ -555,14 +599,6 @@ const styles = StyleSheet.create({
     textShadowColor: 'rgba(0, 0, 0, 0.7)',
     textShadowOffset: { height: 1, width: 0 },
     textShadowRadius: 4,
-  },
-  resetIconLayer: {
-    alignItems: 'center',
-    height: CONTROL_SIZE,
-    justifyContent: 'center',
-    left: 0,
-    position: 'absolute',
-    right: 0,
   },
   safeOverlay: {
     flex: 1,

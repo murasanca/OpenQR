@@ -1,18 +1,18 @@
 {
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
-    "expo": "~56.0.12",
-    "expo-blur": "~56.0.3",
-    "expo-camera": "~56.0.8",
-    "expo-clipboard": "~56.0.4",
-    "expo-constants": "~56.0.16",
-    "expo-font": "~56.0.7",
-    "expo-haptics": "~56.0.3",
-    "expo-navigation-bar": "~56.0.3",
-    "expo-status-bar": "~56.0.4",
-    "expo-system-ui": "~56.0.5",
+    "expo": "^57.0.2",
+    "expo-blur": "~57.0.0",
+    "expo-camera": "~57.0.0",
+    "expo-clipboard": "~57.0.0",
+    "expo-constants": "~57.0.3",
+    "expo-font": "~57.0.0",
+    "expo-haptics": "~57.0.0",
+    "expo-navigation-bar": "~57.0.1",
+    "expo-status-bar": "~57.0.0",
+    "expo-system-ui": "~57.0.0",
     "react": "19.2.3",
-    "react-native": "0.85.3",
+    "react-native": "0.86.0",
     "react-native-safe-area-context": "~5.7.0"
   },
   "devDependencies": {
@@ -27,5 +27,5 @@
     "ios": "expo run:ios",
     "start": "expo start"
   },
-  "version": "2026.6.16"
+  "version": "2026.7.3"
 }
