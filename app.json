@@ -1,84 +1,85 @@
 {
-  "expo": {
-    "android": {
-      "blockedPermissions": [
-        "android.permission.RECORD_AUDIO"
-      ],
-      "package": "com.murasanca.OpenQR",
-      "permissions": [
-        "android.permission.CAMERA"
-      ],
-      "predictiveBackGestureEnabled": false,
-      "versionCode": 6
-    },
-    "extra": {
-      "eas": {
-        "projectId": "7e844512-26a7-4bc5-9948-41d91d3036c9"
-      },
-      "expo-navigation-bar": {
-        "enforceContrast": false,
-        "hidden": true,
-        "style": "dark"
-      },
-      "expo-status-bar": {
-        "hidden": true,
-        "style": "dark"
-      }
-    },
-    "icon": "./assets/images/icon.png",
-    "ios": {
-      "appleTeamId": "55GS5RMQYR",
-      "buildNumber": "6",
-      "bundleIdentifier": "com.murasanca.OpenQR",
-      "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false,
-        "LSApplicationCategoryType": "public.app-category.utilities",
-        "NSCameraUsageDescription": "OpenQR needs camera access to scan barcodes.",
-        "UIStatusBarHidden": true,
-        "UIViewControllerBasedStatusBarAppearance": false
-      },
-      "supportsTablet": true
-    },
-    "name": "OpenQR",
-    "orientation": "default",
-    "platforms": [
-      "android",
-      "ios"
-    ],
-    "plugins": [
-      "./plugins/with-xcode-identity",
-      [
-        "expo-camera",
-        {
-          "cameraPermission": "OpenQR needs camera access to scan barcodes.",
-          "microphonePermission": false,
-          "recordAudioAndroid": false
-        }
-      ],
-      [
-        "expo-navigation-bar",
-        {
-          "enforceContrast": false,
-          "hidden": true,
-          "style": "dark"
-        }
-      ],
-      [
-        "expo-status-bar",
-        {
-          "hidden": true,
-          "style": "dark"
-        }
-      ],
-      "expo-system-ui",
-      "expo-font"
-    ],
-    "scheme": [
-      "com.murasanca.openqr",
-      "openqr"
-    ],
-    "slug": "OpenQR",
-    "userInterfaceStyle": "dark",
-    "version": "2026.7.3"
-  }
+	"expo": {
+		"android": {
+			"blockedPermissions": [
+				"android.permission.RECORD_AUDIO"
+			],
+			"package": "com.murasanca.OpenQR",
+			"permissions": [
+				"android.permission.CAMERA"
+			],
+			"predictiveBackGestureEnabled": false,
+			"versionCode": 7
+		},
+		"extra": {
+			"eas": {
+				"projectId": "7e844512-26a7-4bc5-9948-41d91d3036c9"
+			},
+			"expo-navigation-bar": {
+				"enforceContrast": false,
+				"hidden": true,
+				"style": "dark"
+			},
+			"expo-status-bar": {
+				"hidden": true,
+				"style": "dark"
+			}
+		},
+		"icon": "./assets/images/icon.png",
+		"ios": {
+			"appleTeamId": "55GS5RMQYR",
+			"buildNumber": "7",
+			"bundleIdentifier": "com.murasanca.OpenQR",
+			"infoPlist": {
+				"ITSAppUsesNonExemptEncryption": false,
+				"LSApplicationCategoryType": "public.app-category.utilities",
+				"NSCameraUsageDescription": "OpenQR needs camera access to scan barcodes.",
+				"UIStatusBarHidden": true,
+				"UIViewControllerBasedStatusBarAppearance": false
+			},
+			"supportsTablet": true
+		},
+		"name": "OpenQR",
+		"orientation": "default",
+		"platforms": [
+			"android",
+			"ios"
+		],
+		"plugins": [
+			"./plugins/with-android-compliance",
+			"./plugins/with-xcode-identity",
+			[
+				"expo-camera",
+				{
+					"cameraPermission": "OpenQR needs camera access to scan barcodes.",
+					"microphonePermission": false,
+					"recordAudioAndroid": false
+				}
+			],
+			"expo-font",
+			[
+				"expo-navigation-bar",
+				{
+					"enforceContrast": false,
+					"hidden": true,
+					"style": "dark"
+				}
+			],
+			[
+				"expo-status-bar",
+				{
+					"hidden": true,
+					"style": "dark"
+				}
+			],
+			"expo-system-ui"
+		],
+		"scheme": [
+			"com.murasanca.openqr",
+			"openqr"
+		],
+		"slug": "OpenQR",
+		"userInterfaceStyle": "dark",
+		"version": "2026.7.22"
+	}
 }

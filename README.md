@@ -31,14 +31,14 @@ OpenQR is a fast, lightweight, and open-source QR code and barcode scanner for A
 
 Built around a clean, full-screen camera, OpenQR focuses on privacy, simplicity, and speed. Open the scanner, point your camera at a supported code, and let OpenQR detect the content automatically.
 
-OpenQR can copy, open, search, and share scanned content. It also keeps a session-based history so recently scanned content can be reopened during the same app session.
+OpenQR can copy, display, open, search, and share scanned content. It also keeps a session-based history so recently scanned content can be reopened during the same app session.
 
 ## Why OpenQR
 
-- **Action-First Workflow:** Choose copy, link, search, or share before scanning.
+- **Action-First Workflow:** Choose copy, link, look, search, or share before scanning.
 - **Automatic Scanning:** Detect supported codes as soon as they appear in the camera view.
 - **Barcode Support:** Scan Aztec, Codabar, Code 128, Code 39, Code 93, Data Matrix, EAN-13, EAN-8, ITF-14, PDF417, QR, UPC-A, and UPC-E codes.
-- **Full-Screen Camera:** Use a clean, camera-first interface with focused controls.
+- **Full-Screen Camera:** Use a clean, camera-first interface with glass controls.
 - **Lightweight Design:** Get a focused scanner built for quick, practical code workflows.
 - **Offline Detection:** Detect supported codes on device without an internet connection.
 - **Open Source:** Use the transparent source code to improve, inspect, or learn from the project.
