@@ -343,14 +343,18 @@ function Result(
 function Scanner(
 {
 	blurTarget,
+	cameraPermissionGranted,
 	data,
 	demoVisible,
+	onRequestCameraPermission,
 	resultProgress,
 }:
 {
 	blurTarget: RefObject<View | null>;
+	cameraPermissionGranted: boolean;
 	data: string | null;
 	demoVisible: boolean;
+	onRequestCameraPermission: () => void;
 	resultProgress: Animated.Value;
 })
 {
@@ -378,6 +382,28 @@ function Scanner(
 
 	if (!data)
 	{
+		if (!cameraPermissionGranted)
+		{
+			return (
+				<GlassSurface blurTarget={blurTarget} interactive style={styles.permissionSurface}>
+					<Pressable
+						accessibilityRole="button"
+						onPress={() =>
+						{
+							void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+							onRequestCameraPermission();
+						}}
+						style={({ pressed }) => [
+							styles.permissionButton,
+							pressed && styles.glassButtonPressed,
+						]}
+					>
+						<Ionicons color="white" name="camera-outline" size={64} />
+					</Pressable>
+				</GlassSurface>
+			);
+		}
+
 		return (
 			<Animated.View pointerEvents="none" style={{ opacity }}>
 				<Ionicons color="white" name="scan-outline" size={192} />
@@ -403,21 +429,32 @@ function CameraScreen()
 	const [cameraReady, setCameraReady] = useState(false);
 	const [cameraSwitchAvailable, setCameraSwitchAvailable] = useState(true);
 	const closing = useRef(false);
-	const [demoVisible, setDemoVisible] = useState(false);
+	const [demoVisible, setDemoVisible] = useState(true);
 	const [facing, setFacing] = useState<CameraType>('back');
 	const handling = useRef(false);
 	const insets = useSafeAreaInsets();
 	const [permission, requestPermission] = useCameraPermissions();
+	const permissionRequested = useRef(false);
 	const [recentData, setRecentData] = useState<string[]>([]);
 	const resultProgress = useRef(new Animated.Value(0)).current;
-	const [scannedData, setScannedData] = useState<string | null>(null);
+	const [scannedData, setScannedData] = useState<string | null>(DEMO_DATA);
 	const [selectedAction, setSelectedAction] = useState<Action>('look');
 	const [torch, setTorch] = useState(false);
 
 	useEffect(() =>
 	{
-		requestPermission();
-	}, [requestPermission]);
+		if (
+			permissionRequested.current ||
+			permission?.canAskAgain === false ||
+			permission?.granted
+		)
+		{
+			return;
+		}
+
+		permissionRequested.current = true;
+		void requestPermission();
+	}, [permission?.canAskAgain, permission?.granted, requestPermission]);
 
 	useEffect(() =>
 	{
@@ -608,6 +645,17 @@ function CameraScreen()
 		}
 	}, [recentData, runAction, scannedData, selectedAction]);
 
+	const requestCamera = useCallback(() =>
+	{
+		if (permission?.canAskAgain === false)
+		{
+			void Linking.openSettings();
+			return;
+		}
+
+		void requestPermission();
+	}, [permission?.canAskAgain, requestPermission]);
+
 	const chooseAction = useCallback(
 		(action: Action) =>
 		{
@@ -680,38 +728,37 @@ function CameraScreen()
 		setFacing((value) => (value === 'back' ? 'front' : 'back'));
 	}, []);
 
-	const cameraActive = permission?.granted && appState === 'active';
-	const flashAvailable = cameraReady && facing === 'back';
-
-	if (!permission?.granted)
-	{
-		return <View style={styles.fill} />;
-	}
+	const cameraActive = permission?.granted === true && appState === 'active';
+	const flashAvailable = cameraActive && cameraReady && facing === 'back';
 
 	return (
 		<View style={styles.fill}>
 			<StatusBar hidden />
 			<BlurTargetView ref={blurTarget} style={StyleSheet.absoluteFill}>
-				<CameraView
-					active={cameraActive}
-					animateShutter={false}
-					barcodeScannerSettings={allBarcodeTypes}
-					enableTorch={cameraActive && facing === 'back' && torch}
-					facing={facing}
-					onBarcodeScanned={cameraActive && (!scannedData || demoVisible) ? scan : undefined}
-					onCameraReady={() => setCameraReady(true)}
-					onMountError={() =>
-					{
-						setCameraReady(false);
-						setTorch(false);
-						if (facing === 'front')
+				{permission?.granted ? (
+					<CameraView
+						active={cameraActive}
+						animateShutter={false}
+						barcodeScannerSettings={allBarcodeTypes}
+						enableTorch={cameraActive && facing === 'back' && torch}
+						facing={facing}
+						onBarcodeScanned={cameraActive && (!scannedData || demoVisible) ? scan : undefined}
+						onCameraReady={() => setCameraReady(true)}
+						onMountError={() =>
 						{
-							setCameraSwitchAvailable(false);
-							setFacing('back');
-						}
-					}}
-					style={StyleSheet.absoluteFill}
-				/>
+							setCameraReady(false);
+							setTorch(false);
+							if (facing === 'front')
+							{
+								setCameraSwitchAvailable(false);
+								setFacing('back');
+							}
+						}}
+						style={StyleSheet.absoluteFill}
+					/>
+				) : (
+					<View style={StyleSheet.absoluteFill} />
+				)}
 			</BlurTargetView>
 
 			{scannedData ? <Pressable onPress={reset} style={StyleSheet.absoluteFill} /> : null}
@@ -751,7 +798,7 @@ function CameraScreen()
 					<View style={styles.topSlot}>
 						<GlassButton
 							blurTarget={blurTarget}
-							disabled={!cameraSwitchAvailable}
+							disabled={!cameraSwitchAvailable || !permission?.granted}
 							icon="camera-reverse-outline"
 							onPress={switchCamera}
 						/>
@@ -761,8 +808,10 @@ function CameraScreen()
 				<View pointerEvents="box-none" style={styles.center}>
 					<Scanner
 						blurTarget={blurTarget}
+						cameraPermissionGranted={permission?.granted === true}
 						data={scannedData}
 						demoVisible={demoVisible}
+						onRequestCameraPermission={requestCamera}
 						resultProgress={resultProgress}
 					/>
 				</View>
@@ -878,11 +927,27 @@ const styles = StyleSheet.create(
 	{
 		backgroundColor: 'rgba(255, 255, 255, .1)',
 	},
+	permissionButton:
+	{
+		alignItems: 'center',
+		height: 128,
+		justifyContent: 'center',
+		width: 128,
+	},
+	permissionSurface:
+	{
+		borderColor: 'rgba(255, 255, 255, .2)',
+		borderRadius: 64,
+		borderWidth: StyleSheet.hairlineWidth,
+		height: 128,
+		overflow: 'hidden',
+		width: 128,
+	},
 	resultContent:
 	{
 		flexGrow: 1,
 		justifyContent: 'center',
-		padding: 16,
+		padding: 8,
 	},
 	resultFrame:
 	{
