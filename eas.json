@@ -21,6 +21,10 @@
 		"version": ">= 18.4.0"
 	},
 	"submit": {
-		"production": {}
+		"production": {
+			"ios": {
+				"ascAppId": "6777413509"
+			}
+		}
 	}
 }

@@ -1,15 +1,11 @@
 {
 	"expo": {
 		"android": {
-			"blockedPermissions": [
-				"android.permission.RECORD_AUDIO"
-			],
 			"package": "com.murasanca.OpenQR",
 			"permissions": [
 				"android.permission.CAMERA"
 			],
-			"predictiveBackGestureEnabled": false,
-			"versionCode": 8
+			"versionCode": 9
 		},
 		"extra": {
 			"eas": {
@@ -28,7 +24,7 @@
 		"icon": "./assets/images/icon.png",
 		"ios": {
 			"appleTeamId": "55GS5RMQYR",
-			"buildNumber": "8",
+			"buildNumber": "9",
 			"bundleIdentifier": "com.murasanca.OpenQR",
 			"infoPlist": {
 				"ITSAppUsesNonExemptEncryption": false,
@@ -47,7 +43,6 @@
 		],
 		"plugins": [
 			"./plugins/with-android-compliance",
-			"./plugins/with-ios-scene-lifecycle",
 			"./plugins/with-xcode-identity",
 			[
 				"expo-camera",
@@ -81,6 +76,6 @@
 		],
 		"slug": "OpenQR",
 		"userInterfaceStyle": "dark",
-		"version": "2026.7.25"
+		"version": "2026.12.4"
 	}
 }

@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurTargetView, BlurView } from 'expo-blur';
 import type { BarcodeType, CameraType } from 'expo-camera';
 import {
@@ -15,17 +15,20 @@ import * as Haptics from 'expo-haptics';
 import * as NavigationBar from 'expo-navigation-bar';
 import { StatusBar } from 'expo-status-bar';
 import {
+	type ComponentRef,
 	type ReactNode,
 	type RefObject,
 	useCallback,
 	useEffect,
+	useMemo,
 	useRef,
 	useState,
 } from 'react';
-import type { AppStateStatus, ImageSourcePropType, StyleProp, ViewStyle } from 'react-native';
+import type { ImageSourcePropType, StyleProp, ViewStyle } from 'react-native';
 import {
 	Animated,
 	AppState,
+	Image,
 	Keyboard,
 	Linking,
 	Platform,
@@ -68,6 +71,7 @@ const allBarcodeTypes =
 };
 const CONTROL_SIZE = 64;
 const DEMO_DATA = 'QR.MURASANCA.COM';
+const DEMO_IMAGE = require('./assets/images/icon.png') as ImageSourcePropType;
 const domain = /^((www\.)?([a-z0-9-]+\.)+[a-z]{2,})([/:?#][^\s]*)?$/i;
 const LIQUID_GLASS_AVAILABLE = liquidGlassAvailable();
 const scheme = /^[a-z][a-z0-9+.-]*:/i;
@@ -145,7 +149,7 @@ function GlassSurface(
 	tintColor,
 }:
 {
-	blurTarget: RefObject<View | null>;
+	blurTarget: RefObject<ComponentRef<typeof View> | null>;
 	children: ReactNode;
 	interactive?: boolean;
 	style?: StyleProp<ViewStyle>;
@@ -199,7 +203,7 @@ function GlassButton(
 	onPress,
 }:
 {
-	blurTarget: RefObject<View | null>;
+	blurTarget: RefObject<ComponentRef<typeof View> | null>;
 	disabled?: boolean;
 	icon: keyof typeof Ionicons.glyphMap;
 	onPress: () => void;
@@ -238,7 +242,7 @@ function ActionControl(
 	selectedAction,
 }:
 {
-	blurTarget: RefObject<View | null>;
+	blurTarget: RefObject<ComponentRef<typeof View> | null>;
 	onCommit: (action: Action) => void;
 	selectedAction: Action;
 })
@@ -293,50 +297,137 @@ function Result(
 {
 	blurTarget,
 	data,
-	demo,
+	demo = false,
+	onDemoImageLoad,
 	resultProgress,
 }:
 {
-	blurTarget: RefObject<View | null>;
+	blurTarget: RefObject<ComponentRef<typeof View> | null>;
 	data: string;
-	demo: boolean;
+	demo?: boolean;
+	onDemoImageLoad?: () => void;
 	resultProgress: Animated.Value;
 })
 {
 	const { height, width } = useWindowDimensions();
 	const portrait = height >= width;
+	const scrollOffset = useRef(new Animated.Value(0)).current;
+	const size = {
+		height: !demo && portrait ? 309.12 : 192,
+		width: !demo && !portrait ? 309.12 : 192,
+	};
+	const animation = { transform: [{ scale: resultProgress }] };
+	const scrollAnimation = useMemo(() => ({
+		scroll: Animated.event(
+			[{ nativeEvent: { contentOffset: { y: scrollOffset } } }],
+			{ useNativeDriver: true },
+		),
+		// Keep scaling around the window center, even when the content is scrolled.
+		translateY: Animated.multiply(Animated.subtract(1, resultProgress), scrollOffset),
+	}), [resultProgress, scrollOffset]);
+	const text = (
+		<Text selectable style={styles.resultText}>
+			{data}
+		</Text>
+	);
+	const content = Platform.OS === 'ios' ? (
+		<Animated.ScrollView
+			keyboardShouldPersistTaps="always"
+			onScroll={scrollAnimation.scroll}
+			scrollEventThrottle={16}
+			showsHorizontalScrollIndicator={false}
+			showsVerticalScrollIndicator={false}
+		>
+			<Animated.View
+				style={[
+					styles.resultContent,
+					{
+						minHeight: size.height,
+						transform: [
+							{ translateY: scrollAnimation.translateY },
+							{ scale: resultProgress },
+						],
+						transformOrigin: ['50%', size.height / 2, 0],
+					},
+				]}
+			>
+				{text}
+			</Animated.View>
+		</Animated.ScrollView>
+	) : (
+		<ScrollView
+			contentContainerStyle={styles.resultContent}
+			keyboardShouldPersistTaps="always"
+			showsHorizontalScrollIndicator={false}
+			showsVerticalScrollIndicator={false}
+		>
+			{text}
+		</ScrollView>
+	);
 
 	return (
-		<Animated.View
-			style={[
-				styles.resultFrame,
-				{
-					height: !demo && portrait ? 309.12 : 192,
-					transform: [{ scale: resultProgress }],
-					width: !demo && !portrait ? 309.12 : 192,
-				},
-			]}
+		<View pointerEvents="box-none" style={size}>
+			<Animated.View
+				pointerEvents="none"
+				style={[StyleSheet.absoluteFill, styles.resultFrame, animation]}
+			>
+				<GlassSurface blurTarget={blurTarget} interactive style={styles.resultGlass}>
+					{demo ? (
+						<Image
+							fadeDuration={0}
+							onLoad={onDemoImageLoad}
+							resizeMode="cover"
+							source={DEMO_IMAGE}
+							style={styles.demoIcon}
+						/>
+					) : null}
+				</GlassSurface>
+			</Animated.View>
+			<Animated.View
+				collapsable={false}
+				style={[
+					StyleSheet.absoluteFill,
+					styles.resultFrame,
+					styles.resultForeground,
+					Platform.OS !== 'ios' && animation,
+				]}
+			>
+				{content}
+			</Animated.View>
+		</View>
+	);
+}
+
+function DemoResult(
+{
+	blurTarget,
+	resultProgress,
+	visible,
+}:
+{
+	blurTarget: RefObject<ComponentRef<typeof View> | null>;
+	resultProgress: Animated.Value;
+	visible: boolean;
+})
+{
+	const [imageReady, setImageReady] = useState(false);
+	const shown = visible && imageReady;
+
+	return (
+		<View
+			accessibilityElementsHidden={!shown}
+			importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}
+			pointerEvents={shown ? 'box-none' : 'none'}
+			style={[styles.center, !shown && styles.demoHidden]}
 		>
-			<GlassSurface blurTarget={blurTarget} interactive style={styles.resultGlass}>
-				{demo ? (
-					<Animated.Image
-						resizeMode="cover"
-						source={require('./assets/images/icon.png') as ImageSourcePropType}
-						style={styles.demoIcon}
-					/>
-				) : null}
-				<ScrollView
-					contentContainerStyle={styles.resultContent}
-					keyboardShouldPersistTaps="always"
-					showsHorizontalScrollIndicator={false}
-					showsVerticalScrollIndicator={false}
-				>
-					<Text selectable style={styles.resultText}>
-						{data}
-					</Text>
-				</ScrollView>
-			</GlassSurface>
-		</Animated.View>
+			<Result
+				blurTarget={blurTarget}
+				data={DEMO_DATA}
+				demo
+				onDemoImageLoad={() => setImageReady(true)}
+				resultProgress={resultProgress}
+			/>
+		</View>
 	);
 }
 
@@ -350,7 +441,7 @@ function Scanner(
 	resultProgress,
 }:
 {
-	blurTarget: RefObject<View | null>;
+	blurTarget: RefObject<ComponentRef<typeof View> | null>;
 	cameraPermissionGranted: boolean;
 	data: string | null;
 	demoVisible: boolean;
@@ -379,6 +470,11 @@ function Scanner(
 		animation.start();
 		return () => animation.stop();
 	}, [data, opacity]);
+
+	if (demoVisible)
+	{
+		return null;
+	}
 
 	if (!data)
 	{
@@ -415,7 +511,6 @@ function Scanner(
 		<Result
 			blurTarget={blurTarget}
 			data={data}
-			demo={demoVisible}
 			resultProgress={resultProgress}
 		/>
 	);
@@ -424,12 +519,12 @@ function Scanner(
 function CameraScreen()
 {
 	const active = useRef(AppState.currentState);
-	const [appState, setAppState] = useState<AppStateStatus>(AppState.currentState);
-	const blurTarget = useRef<View>(null);
+	const [appState, setAppState] = useState(AppState.currentState);
+	const blurTarget = useRef<ComponentRef<typeof View>>(null);
 	const [cameraReady, setCameraReady] = useState(false);
 	const [cameraSwitchAvailable, setCameraSwitchAvailable] = useState(true);
 	const closing = useRef(false);
-	const [demoVisible, setDemoVisible] = useState(true);
+	const [demoVisible, setDemoVisible] = useState(false);
 	const [facing, setFacing] = useState<CameraType>('back');
 	const handling = useRef(false);
 	const insets = useSafeAreaInsets();
@@ -437,7 +532,7 @@ function CameraScreen()
 	const permissionRequested = useRef(false);
 	const [recentData, setRecentData] = useState<string[]>([]);
 	const resultProgress = useRef(new Animated.Value(0)).current;
-	const [scannedData, setScannedData] = useState<string | null>(DEMO_DATA);
+	const [scannedData, setScannedData] = useState<string | null>(null);
 	const [selectedAction, setSelectedAction] = useState<Action>('look');
 	const [torch, setTorch] = useState(false);
 
@@ -806,6 +901,11 @@ function CameraScreen()
 				</View>
 
 				<View pointerEvents="box-none" style={styles.center}>
+					<DemoResult
+						blurTarget={blurTarget}
+						resultProgress={resultProgress}
+						visible={demoVisible}
+					/>
 					<Scanner
 						blurTarget={blurTarget}
 						cameraPermissionGranted={permission?.granted === true}
@@ -890,6 +990,10 @@ const styles = StyleSheet.create(
 		height: 64,
 		width: 64,
 	},
+	demoHidden:
+	{
+		opacity: 0,
+	},
 	demoIcon:
 	{
 		height: '100%',
@@ -948,6 +1052,10 @@ const styles = StyleSheet.create(
 		flexGrow: 1,
 		justifyContent: 'center',
 		padding: 8,
+	},
+	resultForeground:
+	{
+		zIndex: 1,
 	},
 	resultFrame:
 	{
