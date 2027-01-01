@@ -58,6 +58,8 @@ OpenQR opens directly to the scanner. After a scan, review the result before act
 
 OpenQR requests camera access to scan codes. Detection runs on your device, and scan history is not saved between launches. Links and web searches may require internet access. **Share** lets you choose where to send the result.
 
+If you denied camera access, tap the camera button in the scanner to request it again. When Android or iOS no longer allows another request, tapping the button opens OpenQR’s system settings. Enable camera access there, then reopen OpenQR.
+
 Read the [OpenQR Privacy Policy](https://murasanca.com/PrivacyPolicyOpenQR/) for more information about how the app handles your data.
 
 ## Development
