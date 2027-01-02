@@ -52,7 +52,9 @@ Copy a product barcode from a package, preview a QR link on a poster, or share t
 
 ## Simple by Design
 
-OpenQR opens directly to the scanner. After a scan, review the result before acting, or select an action first when you already know what you want to do. Dismiss the result to return to the camera.
+OpenQR opens directly to the scanner. With **Look** selected, you can review a decoded value before choosing an action. Selecting **Copy**, **Link**, **Search**, or **Share** before scanning applies that action automatically to the next result. Recalling a recent result also applies the selected action. Dismiss the result to return to the camera.
+
+**Link** opens supported URLs in a compatible app and treats a bare web domain as an HTTPS address. If no supported link can be opened, it falls back to a Google search. **Search** sends the decoded value to Google through your browser. Leave **Look** selected when scanning an unfamiliar code that you want to inspect first.
 
 ## Privacy
 
@@ -64,18 +66,22 @@ Read the [OpenQR Privacy Policy](https://murasanca.com/PrivacyPolicyOpenQR/) for
 
 ## Development
 
-Install the locked dependencies:
+Use a supported Node.js version (for example, Node.js 24.3 or later in the Node.js 24 release line) with npm. Android development requires Android Studio and the Android SDK. iOS development requires macOS with Xcode and the iOS SDK.
+
+Install the locked dependencies from a fresh checkout:
 
 ```bash
 npm ci
 ```
 
-Run the app on Android or iOS:
+Build and install a local development client on Android or iOS:
 
 ```bash
 npm run android
 npm run ios
 ```
+
+Once a development client is installed, start the Metro development server with `npm run start`.
 
 Check the TypeScript source without emitting files:
 
